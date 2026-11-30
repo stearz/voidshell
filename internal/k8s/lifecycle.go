@@ -39,6 +39,8 @@ const (
 // Config holds workspace lifecycle configuration derived from the top-level config.
 type Config struct {
 	Backend string
+	// RuntimeClassName selects the runtime for workspace pods. Empty uses the cluster default.
+	RuntimeClassName string
 	// Namespace is the pre-existing guest namespace for pods and PVCs.
 	Namespace string
 	// StorageClass is the PVC storage class (e.g. "longhorn").
@@ -200,11 +202,13 @@ func (m *Manager) ensurePod(ctx context.Context, id workspace.Identity, mode wor
 	for {
 		pod, err := m.client.CoreV1().Pods(m.cfg.Namespace).Get(ctx, id.PodNameFor(mode), metav1.GetOptions{})
 		if errors.IsNotFound(err) {
-			_, err = m.client.CoreV1().Pods(m.cfg.Namespace).Create(ctx, buildPod(id, mode, m.cfg), metav1.CreateOptions{})
+			pod, err = m.client.CoreV1().Pods(m.cfg.Namespace).Create(ctx, buildPod(id, mode, m.cfg), metav1.CreateOptions{})
 			if errors.IsAlreadyExists(err) {
 				continue
 			}
-			return err
+			if err != nil {
+				return err
+			}
 		}
 		if err != nil {
 			return fmt.Errorf("getting pod %q: %w", id.PodNameFor(mode), err)
@@ -212,6 +216,9 @@ func (m *Manager) ensurePod(ctx context.Context, id workspace.Identity, mode wor
 		if pod.DeletionTimestamp == nil {
 			if (pod.Labels["voidshell.io/backend"] == "ssh") != m.DirectSSHEnabled() {
 				return fmt.Errorf("workspace pod backend differs from configured backend; remove old pods before switching")
+			}
+			if want := m.cfg.RuntimeClassName; want != "" && (pod.Spec.RuntimeClassName == nil || *pod.Spec.RuntimeClassName != want) {
+				return fmt.Errorf("workspace pod %q does not use required runtime class %q", pod.Name, want)
 			}
 			return nil
 		}
@@ -315,6 +322,9 @@ func buildPod(id workspace.Identity, mode workspace.StorageMode, cfg Config) *co
 				VolumeSource: workspaceVolumeSource(id, mode),
 			}},
 		},
+	}
+	if cfg.RuntimeClassName != "" {
+		pod.Spec.RuntimeClassName = &cfg.RuntimeClassName
 	}
 	if cfg.Backend == "ssh" {
 		configureSSHPod(pod)

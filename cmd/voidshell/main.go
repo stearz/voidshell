@@ -37,12 +37,13 @@ func main() {
 	authenticator := auth.New(cfg.Auth.AllowedGitHubUsers, ttl, log)
 
 	k8sMgr, err := k8s.NewFromKubeconfig("", k8s.Config{
-		Namespace:    cfg.Kubernetes.GuestNamespace,
-		StorageClass: cfg.Kubernetes.StorageClass,
-		StorageSize:  cfg.Kubernetes.StorageSize,
-		Image:        cfg.Workspace.Image,
-		ShellCommand: cfg.Workspace.ShellCommand,
-		Backend:      cfg.Workspace.Backend,
+		Namespace:        cfg.Kubernetes.GuestNamespace,
+		StorageClass:     cfg.Kubernetes.StorageClass,
+		StorageSize:      cfg.Kubernetes.StorageSize,
+		Image:            cfg.Workspace.Image,
+		ShellCommand:     cfg.Workspace.ShellCommand,
+		Backend:          cfg.Workspace.Backend,
+		RuntimeClassName: cfg.Workspace.RuntimeClassName,
 	})
 	if err != nil {
 		log.Error("failed to create Kubernetes manager", "error", err)
@@ -69,6 +70,7 @@ func main() {
 		"guest_namespace", cfg.Kubernetes.GuestNamespace,
 		"shell_image", cfg.Workspace.Image,
 		"workspace_backend", cfg.Workspace.Backend,
+		"workspace_runtime_class", cfg.Workspace.RuntimeClassName,
 		"workspace_idle_timeout", idleTimeout,
 	)
 

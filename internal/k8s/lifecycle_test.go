@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,49 @@ func TestEnsureWorkspace_PersistentUsesPVC(t *testing.T) {
 	}
 	if pod.Spec.Volumes[0].PersistentVolumeClaim == nil {
 		t.Error("workspace volume is not a PVC")
+	}
+}
+
+func TestEnsurePodRequiresConfiguredRuntimeClass(t *testing.T) {
+	for _, backend := range []string{"kubernetes", "ssh"} {
+		t.Run(backend, func(t *testing.T) {
+			ctx := context.Background()
+			client := fake.NewSimpleClientset()
+			cfg := testConfig()
+			cfg.Backend = backend
+			id := workspace.New("alice", "sandbox")
+			mode := workspace.StorageEphemeral
+			if err := New(client, cfg).ensurePod(ctx, id, mode); err != nil {
+				t.Fatal(err)
+			}
+			pod, err := client.CoreV1().Pods(cfg.Namespace).Get(ctx, id.PodNameFor(mode), metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pod.Spec.RuntimeClassName != nil {
+				t.Fatalf("default workspace pod should leave runtimeClassName unset, got %q", *pod.Spec.RuntimeClassName)
+			}
+
+			cfg.RuntimeClassName = "gvisor"
+			mgr := New(client, cfg)
+			if err := mgr.ensurePod(ctx, id, mode); err == nil || !strings.Contains(err.Error(), "required runtime class") {
+				t.Fatalf("expected rejection of existing pod without the required runtime class, got %v", err)
+			}
+
+			if err := mgr.DeletePod(ctx, id, mode); err != nil {
+				t.Fatal(err)
+			}
+			if err := mgr.ensurePod(ctx, id, mode); err != nil {
+				t.Fatal(err)
+			}
+			pod, err = client.CoreV1().Pods(cfg.Namespace).Get(ctx, id.PodNameFor(mode), metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pod.Spec.RuntimeClassName == nil || *pod.Spec.RuntimeClassName != cfg.RuntimeClassName {
+				t.Fatalf("workspace pod should use runtime class %q", cfg.RuntimeClassName)
+			}
+		})
 	}
 }
 

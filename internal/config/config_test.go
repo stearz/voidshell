@@ -14,6 +14,9 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Workspace.IdleTimeout != "0s" {
 		t.Fatalf("default idle timeout = %q", cfg.Workspace.IdleTimeout)
 	}
+	if cfg.Workspace.RuntimeClassName != "" {
+		t.Errorf("default runtime class = %q, want empty", cfg.Workspace.RuntimeClassName)
+	}
 	if cfg.SSH.Port != 2222 {
 		t.Errorf("default SSH port: got %d, want 2222", cfg.SSH.Port)
 	}
@@ -52,6 +55,7 @@ kubernetes:
   storageSize: 10Gi
 workspace:
   image: debian:12
+  runtimeClassName: kata-clh
   shellCommand:
     - /bin/sh
     - -l
@@ -87,6 +91,9 @@ workspace:
 	if cfg.Workspace.Image != "debian:12" {
 		t.Errorf("workspace image: got %q", cfg.Workspace.Image)
 	}
+	if cfg.Workspace.RuntimeClassName != "kata-clh" {
+		t.Errorf("workspace runtime class = %q, want kata-clh", cfg.Workspace.RuntimeClassName)
+	}
 	if len(cfg.Workspace.ShellCommand) != 2 {
 		t.Errorf("shell command: got %v", cfg.Workspace.ShellCommand)
 	}
@@ -98,6 +105,7 @@ func TestLoadEnvOverrides(t *testing.T) {
 	t.Setenv("VOIDSHELL_AUTH_ALLOWED_USERS", "carol, dave")
 	t.Setenv("VOIDSHELL_AUTH_KEY_CACHE_TTL", "10m")
 	t.Setenv("VOIDSHELL_WORKSPACE_IMAGE", "alpine:3.19")
+	t.Setenv("VOIDSHELL_WORKSPACE_RUNTIME_CLASS_NAME", "kata-qemu")
 	t.Setenv("VOIDSHELL_WORKSPACE_SHELL_COMMAND", "/bin/sh,-l")
 
 	cfg, err := Load("")
@@ -118,6 +126,9 @@ func TestLoadEnvOverrides(t *testing.T) {
 	}
 	if cfg.Workspace.Image != "alpine:3.19" {
 		t.Errorf("workspace image from env: got %q", cfg.Workspace.Image)
+	}
+	if cfg.Workspace.RuntimeClassName != "kata-qemu" {
+		t.Errorf("workspace runtime class from env = %q, want kata-qemu", cfg.Workspace.RuntimeClassName)
 	}
 	if len(cfg.Workspace.ShellCommand) != 2 || cfg.Workspace.ShellCommand[0] != "/bin/sh" {
 		t.Errorf("shell command from env: got %v", cfg.Workspace.ShellCommand)

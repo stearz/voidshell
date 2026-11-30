@@ -81,6 +81,7 @@ for per-pod authentication and host keys.
 | `kubernetes.storageSize` | `5Gi` | PVC size for `persist.<workspace>` workspaces |
 | `workspace.idleTimeout` | `0s` | Idle grace period after the last active channel; `0s` cleans up immediately |
 | `workspace.backend` | `kubernetes` | `kubernetes` Exec API or `ssh` direct pod transport |
+| `workspace.runtimeClassName` | `""` | Installed RuntimeClass for workspace pods, such as `gvisor` or a Kata class. Empty uses the cluster default. |
 | `workspace.image` | `ghcr.io/stearz/voidshell-workspace:main` | Image used for workspace pods |
 | `workspace.shellCommand` | `[/bin/bash, -l]` | Shell process started for each session |
 | `service.type` | `ClusterIP` | Service type |
@@ -114,6 +115,12 @@ lifetime. Set `workspace.idleTimeout: 30m` for T3 Code. Graceful shutdown bypass
 the idle window. `HOME` and the working directory are `/home/workspace`, writable
 via pod `fsGroup: 1000`. Only `persist.<workspace>` home volumes survive deletion.
 See [ADR 004](../../docs/adr/004-independent-sessions-and-workspace-lifecycle.md).
+
+## Workspace runtime
+
+For gVisor, set `workspace.runtimeClassName: gvisor` after installing gVisor on
+eligible nodes and registering a `gvisor` RuntimeClass with `handler: runsc`.
+The setting applies to newly created workspace pods in both SSH backends.
 
 ## Direct SSH requirements
 
