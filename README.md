@@ -303,6 +303,7 @@ environment variables then override individual fields.
 | `VOIDSHELL_K8S_STORAGE_SIZE` | `kubernetes.storageSize` | `5Gi` |
 | `VOIDSHELL_WORKSPACE_IDLE_TIMEOUT` | `workspace.idleTimeout` | `0s`; non-negative duration, `0s` for immediate cleanup |
 | `VOIDSHELL_WORKSPACE_BACKEND` | `workspace.backend` | `kubernetes`; optionally `ssh` |
+| `VOIDSHELL_WORKSPACE_RUNTIME_CLASS_NAME` | `workspace.runtimeClassName` | Empty, uses the cluster default |
 | `VOIDSHELL_WORKSPACE_IMAGE` | `workspace.image` | `ghcr.io/stearz/voidshell-workspace:main` |
 | `VOIDSHELL_WORKSPACE_SHELL_COMMAND` | `workspace.shellCommand` | `/bin/bash,-l`; comma-separated override |
 
@@ -333,6 +334,25 @@ agent, X11, and remote-forwarding requests remain rejected.
 
 See [the image, security, and networking contract](docs/adr/005-direct-ssh-backend.md)
 and [benchmark procedure and results](docs/backend-benchmarks.md).
+
+## Select a runtime for workspace pods
+
+By default, `workspace.runtimeClassName` is empty and Kubernetes uses the
+cluster's default runtime. To opt in to gVisor, install it on the eligible
+workers and register a RuntimeClass named `gvisor` with the handler `runsc`.
+Set the following Helm values once the class exists.
+
+```yaml
+workspace:
+  runtimeClassName: gvisor
+```
+
+Use `kubectl get runtimeclass` to find available class names, including Kata
+classes for VM-backed workspaces. The setting applies to workspace pods in
+both SSH backends. A configured class is required for workspace startup. Drain
+active sessions and recreate any remaining workspace pods when switching
+runtimes or returning to the default. Keep their PVCs. See [runtime verification
+and resource access design](docs/knowledge/workspace-isolation.md).
 
 ## Customize the workspace image
 

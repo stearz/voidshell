@@ -22,6 +22,7 @@ data:
     workspace:
       idleTimeout: {{ .Values.workspace.idleTimeout | quote }}
       backend: {{ .Values.workspace.backend | quote }}
+      runtimeClassName: {{ .Values.workspace.runtimeClassName | quote }}
       image: {{ .Values.workspace.image | quote }}
       shellCommand:
         {{- range .Values.workspace.shellCommand }}

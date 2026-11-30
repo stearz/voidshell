@@ -55,6 +55,8 @@ type WorkspaceConfig struct {
 	IdleTimeout string `yaml:"idleTimeout"`
 	// Backend selects kubernetes (default) or direct ssh transport.
 	Backend string `yaml:"backend"`
+	// RuntimeClassName selects the runtime for workspace pods. Empty uses the cluster default.
+	RuntimeClassName string `yaml:"runtimeClassName"`
 	// Image is the OCI image used for the workspace pod.
 	Image string `yaml:"image"`
 	// ShellCommand starts an independent shell for each SSH shell request.
@@ -118,6 +120,9 @@ func applyEnv(c *Config) {
 	}
 	if v := os.Getenv("VOIDSHELL_WORKSPACE_BACKEND"); v != "" {
 		c.Workspace.Backend = v
+	}
+	if v := os.Getenv("VOIDSHELL_WORKSPACE_RUNTIME_CLASS_NAME"); v != "" {
+		c.Workspace.RuntimeClassName = v
 	}
 	if v := os.Getenv("VOIDSHELL_SSH_PORT"); v != "" {
 		if p, err := strconv.Atoi(v); err == nil {
