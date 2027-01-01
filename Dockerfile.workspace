@@ -1,4 +1,4 @@
-FROM ubuntu:26.04
+FROM ubuntu:26.04 AS workspace-base
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -36,6 +36,8 @@ RUN tic -x -o /usr/share/terminfo /tmp/xterm-ghostty.terminfo \
     && rm /tmp/xterm-ghostty.terminfo \
     && infocmp -x xterm-ghostty > /dev/null
 
+FROM workspace-base AS homebrew
+
 # Dedicated group + user for owning the Homebrew installation.
 # UID/GID 900 is below the workspace user (UID 1000) so there is no conflict.
 RUN groupadd -g 900 brew \
@@ -46,23 +48,43 @@ RUN NONINTERACTIVE=1 /bin/bash -c \
     "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
 RUN /home/linuxbrew/.linuxbrew/bin/brew update \
-    && /home/linuxbrew/.linuxbrew/bin/brew upgrade
+    && /home/linuxbrew/.linuxbrew/bin/brew upgrade \
+    && /home/linuxbrew/.linuxbrew/bin/brew install --formula git opencode \
+    && /home/linuxbrew/.linuxbrew/bin/brew install --cask codex claude-code
 
+# Pi publishes a standalone build. Install it through Homebrew without adding
+# the standard formula's Node, npm, and Python dependency tree to the workspace.
+COPY scripts/homebrew/voidshell-pi.rb /tmp/voidshell-pi.rb
+RUN brew=/home/linuxbrew/.linuxbrew/bin/brew \
+    && tap_dir="$("$brew" --repository voidshell/workspace)" \
+    && install -D -m 644 /tmp/voidshell-pi.rb "$tap_dir/Casks/voidshell-pi.rb" \
+    && "$brew" trust --cask voidshell/workspace/voidshell-pi \
+    && "$brew" install --cask voidshell/workspace/voidshell-pi
+
+# The workspace does not need the bundled Ruby remote debugger.
 # Homebrew's portable Ruby can lag security releases of its default gems.
 # Install fixed versions, verify that Ruby selects them, then remove only the
 # vulnerable default-gem metadata so scanners do not report unreachable copies.
 RUN ruby_root="$(/home/linuxbrew/.linuxbrew/bin/brew --repository)/Library/Homebrew/vendor/portable-ruby/current" \
+    && "$ruby_root/bin/gem" uninstall debug --all --executables --abort-on-dependent \
     && "$ruby_root/bin/gem" update json resolv --no-document \
     && "$ruby_root/bin/ruby" -rjson -rresolv -e \
        'abort "vulnerable portable Ruby gems" unless Gem.loaded_specs.fetch("json").version >= Gem::Version.new("2.19.2") && Gem.loaded_specs.fetch("resolv").version >= Gem::Version.new("0.7.2")' \
     && find "$ruby_root/lib/ruby/gems" -path '*/specifications/default/json-2.18.0.gemspec' -delete \
     && find "$ruby_root/lib/ruby/gems" -path '*/specifications/default/resolv-0.7.0.gemspec' -delete
 
-USER root
+# Remove superseded packages, including old portable Ruby versions, before copying.
+RUN /home/linuxbrew/.linuxbrew/bin/brew cleanup \
+    && chmod -R g+rwX /home/linuxbrew/.linuxbrew \
+    && find /home/linuxbrew/.linuxbrew -type d -exec chmod g+s {} +
+
+FROM workspace-base
+
 # Pre-baked workspace user: fixed UID 1000, member of the brew group.
 # The pod securityContext sets runAsUser:1000 so the container never starts as root.
 # ubuntu:26.04 ships with an "ubuntu" user at UID 1000 — rename it in place.
-RUN usermod -l voidshell ubuntu \
+RUN groupadd -g 900 brew \
+    && usermod -l voidshell ubuntu \
     && usermod -d /home/voidshell -m voidshell \
     && usermod -d /home/workspace voidshell \
     && usermod -p '*' voidshell \
@@ -72,16 +94,14 @@ RUN usermod -l voidshell ubuntu \
     && chown 1000:1000 /run/voidshell \
     && chmod 700 /run/voidshell
 
-# Hand the build user's Homebrew installation to the runtime user. Git rejects
-# repositories owned by another UID, even when group permissions allow writes.
-# Keep group-write and setgid for tools installed into the shared prefix.
-RUN chown -R voidshell:brew /home/linuxbrew/.linuxbrew \
-    && chmod -R g+rwX /home/linuxbrew/.linuxbrew \
-    && find /home/linuxbrew/.linuxbrew -type d -exec chmod g+s {} +
+# Copy the installed prefix without the build user's cache. Git checks ownership
+# of the Homebrew repository, so give the tree to the runtime user at copy time.
+COPY --from=homebrew --chown=voidshell:brew /home/linuxbrew/.linuxbrew /home/linuxbrew/.linuxbrew
 
 # Wire Homebrew into all login shells.
-RUN echo 'eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"' \
-    > /etc/profile.d/homebrew.sh
+RUN chmod g+rws /home/linuxbrew/.linuxbrew \
+    && echo 'eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"' \
+        > /etc/profile.d/homebrew.sh
 
 # Make installed tools available to non-login exec and rsync sessions too.
 ENV PATH="/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:${PATH}"
@@ -93,5 +113,14 @@ COPY scripts/voidshell-sshd /usr/local/bin/voidshell-sshd
 
 USER voidshell
 WORKDIR /home/workspace
+
+# Check the binaries as the workspace user with a temporary home and no credentials.
+RUN --network=none HOME="$(mktemp -d /run/voidshell/tool-check.XXXXXXXX)" \
+    && export HOME \
+    && test "$(id -u)" = 1000 \
+    && test "$(command -v git)" = /home/linuxbrew/.linuxbrew/bin/git \
+    && git --version && codex --version && claude --version \
+    && opencode --version && pi --version \
+    && rm -rf "$HOME"
 
 CMD ["/bin/bash", "-l"]

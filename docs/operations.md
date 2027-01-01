@@ -73,9 +73,15 @@ voidshell ships a purpose-built workspace image (`Dockerfile.workspace`) that
 is strongly recommended over a plain base image. It provides:
 
 - **Homebrew** pre-installed and writable by the session user.
+- **Git, Codex, Claude Code, OpenCode, and Pi** installed with Homebrew.
 - **Non-root execution** — the container starts as the pre-baked `voidshell`
   user (UID 1000) with `runAsNonRoot: true`; the shell prompt shows the SSH
   username via injected env vars.
+
+Run `git --version`, `codex --version`, `claude --version`, `opencode --version`
+and `pi --version` to check a fresh workspace. The image build runs these
+checks offline as UID 1000. Configure provider access separately. Credentials
+saved under `/home/workspace` may survive pod deletion on a persistent volume.
 
 ### How user identity works
 
