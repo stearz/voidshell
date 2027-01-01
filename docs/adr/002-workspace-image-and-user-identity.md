@@ -35,11 +35,18 @@ instructions remain available for custom images.
 The image:
 
 - Bases on `ubuntu:26.04` (current LTS).
-- Pre-installs Homebrew at `/home/linuxbrew/.linuxbrew` using a dedicated
-  `linuxbrew` build user (UID/GID 900), then transfers the prefix to the
-  runtime `voidshell` user and `brew` group. Matching repository ownership to
-  the runtime UID satisfies Git ownership checks without `safe.directory`
+- Pre-installs Homebrew at `/home/linuxbrew/.linuxbrew` in a build stage using
+  a dedicated `linuxbrew` user (UID/GID 900). Copies the installed prefix into
+  the final image owned by the `voidshell` user and `brew` group. Matching
+  repository ownership to the runtime UID satisfies Git checks without `safe.directory`
   exceptions. Group-write + setgid permissions allow package installation.
+- Installs Git and OpenCode as Homebrew formulae and Codex, Claude Code, and Pi
+  as Linux-compatible Homebrew casks. The image's [Pi cask](../../scripts/homebrew/voidshell-pi.rb)
+  pins the upstream standalone release for each architecture, avoiding the
+  standard formula's separate Node and Python toolchains. Update the cask
+  version and both upstream checksums together. Pi extensions sourced from
+  npm need a package manager available to the session. The image build
+  checks all five binaries as the runtime user.
 - Pre-bakes a `voidshell` user (UID 1000, member of the `brew` group) so the
   container starts directly as a non-root user.
 - Uses `CMD ["/bin/bash", "-l"]` with no `ENTRYPOINT`; user setup happens at

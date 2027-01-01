@@ -37,7 +37,7 @@ Built for homelabs and small, trusted groups, with container images for
 | Independent sessions | Multiple shells, commands, and transfers share files without sharing a shell process |
 | Everyday SSH tools | Interactive terminals, remote commands, SFTP, modern and legacy SCP, and rsync |
 | Local port forwarding | Reach development servers inside your own workspace with `ssh -L` |
-| Ready-to-use workspace image | Ubuntu, Homebrew, Git, build tools, OpenSSH transfer tools, and rsync; runs as UID 1000 |
+| Ready-to-use workspace image | Ubuntu with Homebrew, Git, Codex, Claude Code, OpenCode, Pi, and file transfer tools. Runs as UID 1000. |
 | Kubernetes-native deployment | Helm, namespace-scoped RBAC, mounted SSH host key, and proxy NetworkPolicy |
 
 ## Quick start for users
@@ -338,8 +338,9 @@ and [benchmark procedure and results](docs/backend-benchmarks.md).
 
 The supplied [Dockerfile.workspace](Dockerfile.workspace) provides Ubuntu,
 Homebrew at `/home/linuxbrew/.linuxbrew`, a pre-baked non-root `voidshell` user,
-and the transfer tools. Homebrew is writable through the `brew` group and is
-available to login shells and remote commands.
+and the transfer tools. Git, Codex, Claude Code, OpenCode, and Pi are installed
+with Homebrew at image build time. Homebrew is writable through the `brew`
+group and is available to login shells and remote commands.
 
 ```sh
 docker build -f Dockerfile.workspace -t <registry>/voidshell-workspace:<tag> .
