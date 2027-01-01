@@ -16,6 +16,7 @@ homelabs, with disposable storage by default and opt-in persistent home volumes.
 - [Operations and cluster smoke checks](../operations.md)
 - [Security decisions](../security-decisions.md)
 - [SSH compatibility and deferred work](../openssh-parity-plan.md)
+- [Proposed workspace resource broker](resource-broker.md)
 
 These documents describe the intended implementation. Inspect the deployed
 runtime to establish its current state.
