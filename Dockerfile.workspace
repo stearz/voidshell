@@ -61,10 +61,12 @@ RUN brew=/home/linuxbrew/.linuxbrew/bin/brew \
     && "$brew" trust --cask voidshell/workspace/voidshell-pi \
     && "$brew" install --cask voidshell/workspace/voidshell-pi
 
+# The workspace does not need the bundled Ruby remote debugger.
 # Homebrew's portable Ruby can lag security releases of its default gems.
 # Install fixed versions, verify that Ruby selects them, then remove only the
 # vulnerable default-gem metadata so scanners do not report unreachable copies.
 RUN ruby_root="$(/home/linuxbrew/.linuxbrew/bin/brew --repository)/Library/Homebrew/vendor/portable-ruby/current" \
+    && "$ruby_root/bin/gem" uninstall debug --all --executables --abort-on-dependent \
     && "$ruby_root/bin/gem" update json resolv --no-document \
     && "$ruby_root/bin/ruby" -rjson -rresolv -e \
        'abort "vulnerable portable Ruby gems" unless Gem.loaded_specs.fetch("json").version >= Gem::Version.new("2.19.2") && Gem.loaded_specs.fetch("resolv").version >= Gem::Version.new("0.7.2")' \
